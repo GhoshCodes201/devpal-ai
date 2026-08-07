@@ -4,6 +4,8 @@ import { OpenAICompatibleProvider } from './openaiCompatible';
 
 export const API_KEY_SECRET = 'devpal.apiKey';
 
+export const DEFAULT_OLLAMA_MODEL = 'qwen2.5-coder:0.5b';
+
 export function createProvider(context: vscode.ExtensionContext): LLMProvider {
   const cfg = vscode.workspace.getConfiguration('devpal');
   const kind = cfg.get<string>('provider') ?? 'ollama';
@@ -23,13 +25,13 @@ export function createProvider(context: vscode.ExtensionContext): LLMProvider {
   return new OpenAICompatibleProvider({
     displayName: 'Ollama (local)',
     baseUrl: cfg.get<string>('ollama.baseUrl', 'http://localhost:11434/v1'),
-    model: cfg.get<string>('ollama.model', 'qwen2.5-coder:7b'),
+    model: cfg.get<string>('ollama.model', DEFAULT_OLLAMA_MODEL),
     maxTokens,
     getApiKey,
   });
 }
 
-export function friendlyError(err: unknown): string {
+export function friendlyError(err: unknown, model?: string): string {
   const msg = err instanceof Error ? err.message : String(err);
   const lower = msg.toLowerCase();
 
@@ -40,13 +42,14 @@ export function friendlyError(err: unknown): string {
     lower.includes('could not connect') ||
     lower.includes('network')
   ) {
-    return 'I could not reach the AI. If you use Ollama: make sure it is running (`ollama serve`) and the model is installed (`ollama pull qwen2.5-coder:7b`). Then run the "DevPal: Check AI connection" command for help.';
+    return 'I could not reach the AI. If you use Ollama, make sure it is running (`ollama serve`). Then run the "DevPal: Check AI connection" command for help.';
   }
   if (lower.includes('401')) {
     return 'The AI rejected the API key. Run "DevPal: Set API key" to update it, or switch provider to Ollama in Settings.';
   }
   if (lower.includes('404') || lower.includes('model not found')) {
-    return 'The model was not found on the server. Check the model name in Settings > DevPal.';
+    const m = model ? `"${model}"` : 'the configured model';
+    return `The model ${m} is not installed yet. Fix it with one of these:\n\n1. Run the "DevPal: Install model" command, or\n2. In a terminal: ollama pull ${model ?? '<model-name>'}\n\nThen run "DevPal: Check AI connection" to confirm.`;
   }
   if (lower.includes('429')) {
     return 'The AI is rate-limited right now (free tiers hit limits fast). Wait a minute and try again.';

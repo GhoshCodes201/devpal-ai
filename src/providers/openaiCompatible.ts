@@ -125,16 +125,14 @@ export class OpenAICompatibleProvider implements LLMProvider {
     return full;
   }
 
-  async ping(): Promise<boolean> {
-    try {
-      const reply = await this.streamChat(
-        [{ role: 'user', content: 'Reply with exactly: OK' }],
-        () => {},
-        false
-      );
-      return reply.trim().length > 0;
-    } catch {
-      return false;
+  async ping(): Promise<void> {
+    const reply = await this.streamChat(
+      [{ role: 'user', content: 'Reply with exactly: OK' }],
+      () => {},
+      false
+    );
+    if (!reply.trim()) {
+      throw new Error('The AI returned an empty reply.');
     }
   }
 }

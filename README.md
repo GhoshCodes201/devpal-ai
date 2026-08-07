@@ -20,11 +20,16 @@ understands your code and errors, and helps you develop.
 ### Option A — Local & offline (recommended, 100% free)
 
 1. Install [Ollama](https://ollama.com/download).
-2. Pull a model (7B ≈ 4.7 GB, runs on most laptops):
+2. Run the **DevPal: Install model** command (downloads the default model for you),
+   or install it in a terminal:
    ```
-   ollama pull qwen2.5-coder:7b
+   ollama pull qwen2.5-coder:0.5b
    ```
 3. That's it. DevPal defaults to Ollama.
+
+> For better answers, install the bigger model and point DevPal at it:
+> `ollama pull qwen2.5-coder:7b` (~4.7 GB), then set
+> Settings → DevPal → `Ollama: Model` to `qwen2.5-coder:7b`.
 
 ### Option B — Free cloud API (better models, needs a free key)
 
@@ -59,7 +64,7 @@ understands your code and errors, and helps you develop.
 |---|---|---|
 | `devpal.provider` | `ollama` | Backend to use: `ollama` or `openai-compatible` |
 | `devpal.ollama.baseUrl` | `http://localhost:11434/v1` | Ollama server URL |
-| `devpal.ollama.model` | `qwen2.5-coder:7b` | Ollama model |
+| `devpal.ollama.model` | `qwen2.5-coder:0.5b` | Ollama model (install with *DevPal: Install model*) |
 | `devpal.api.baseUrl` | *(empty)* | Cloud API base URL |
 | `devpal.api.model` | *(empty)* | Cloud model name |
 | `devpal.streamResponses` | `true` | Stream answers word by word |
@@ -78,7 +83,7 @@ npm run package      # build the .vsix file
 
 Install the packaged extension:
 ```
-code --install-extension devpal-ai-0.1.0.vsix
+code --install-extension devpal-ai-0.1.1.vsix
 ```
 
 ## Project layout

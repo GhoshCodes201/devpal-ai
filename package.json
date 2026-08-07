@@ -2,7 +2,7 @@
   "name": "devpal-ai",
   "displayName": "DevPal AI",
   "description": "Free AI coding assistant that talks in plain language, understands your code and errors, and helps you develop.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "devpal",
   "license": "MIT",
   "engines": {
@@ -45,6 +45,11 @@
         "icon": "$(plug)"
       },
       {
+        "command": "devpal.installModel",
+        "title": "DevPal: Install model",
+        "icon": "$(download)"
+      },
+      {
         "command": "devpal.setApiKey",
         "title": "DevPal: Set API key",
         "icon": "$(key)"
@@ -63,6 +68,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "devpal.installModel",
+          "when": "view == devpal.chatView",
+          "group": "navigation"
+        },
         {
           "command": "devpal.checkConnection",
           "when": "view == devpal.chatView",
@@ -116,8 +126,8 @@
         },
         "devpal.ollama.model": {
           "type": "string",
-          "default": "qwen2.5-coder:7b",
-          "description": "Ollama model name. Install it with: ollama pull qwen2.5-coder:7b"
+          "default": "qwen2.5-coder:0.5b",
+          "description": "Ollama model name. Install it with the \"DevPal: Install model\" command or: ollama pull qwen2.5-coder:0.5b"
         },
         "devpal.api.baseUrl": {
           "type": "string",

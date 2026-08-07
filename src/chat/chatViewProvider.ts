@@ -129,12 +129,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.session.addUser(finalPrompt);
     this.postToWebview({ type: 'streamStart' });
 
+    let model = '';
     try {
       const provider = this.getProvider();
+      model = provider.modelName();
       const stream = vscode.workspace
         .getConfiguration('devpal')
         .get<boolean>('streamResponses', true);
-
       let fullText = '';
       const response = await provider.streamChat(
         this.session.toAPI(),
@@ -156,7 +157,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       this.session.addAssistant(fullText);
       this.postToWebview({ type: 'streamEnd' });
     } catch (err) {
-      this.postToWebview({ type: 'error', message: friendlyError(err) });
+      this.postToWebview({ type: 'error', message: friendlyError(err, model) });
     }
   }
 

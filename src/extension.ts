@@ -3,6 +3,7 @@ import { ChatViewProvider } from './chat/chatViewProvider';
 import { registerCheckConnectionCommand } from './commands/checkConnection';
 import { registerExplainCommand } from './commands/explain';
 import { registerFixErrorCommand } from './commands/fixError';
+import { registerInstallModelCommand } from './commands/installModel';
 import { registerSetApiKeyCommand } from './commands/setApiKey';
 import { createProvider } from './providers';
 
@@ -40,6 +41,7 @@ export function activate(context: vscode.ExtensionContext): void {
     registerExplainCommand(context, chatViewProvider),
     registerFixErrorCommand(context, chatViewProvider),
     registerCheckConnectionCommand(context, getProvider),
+    registerInstallModelCommand(context, getProvider),
     registerSetApiKeyCommand(context),
     vscode.commands.registerCommand('devpal.clearChat', () => {
       chatViewProvider.clear();

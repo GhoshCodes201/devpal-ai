@@ -15,5 +15,5 @@ export interface LLMProvider {
     onChunk: (chunk: StreamChunk) => void,
     stream: boolean
   ): Promise<string>;
-  ping(): Promise<boolean>;
+  ping(): Promise<void>;
 }

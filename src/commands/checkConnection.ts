@@ -11,30 +11,23 @@ export function registerCheckConnectionCommand(
     async () => {
       const provider = getProvider();
       const model = provider.modelName();
-      const tokenSource = new vscode.CancellationTokenSource();
 
-      const ok = await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: `DevPal: checking connection (${provider.displayName} · ${model || 'no model'})...`,
-          cancellable: true,
-        },
-        async (_progress, token) => {
-          token.onCancellationRequested(() => tokenSource.cancel());
-          return provider.ping();
-        }
-      );
-
-      if (ok) {
+      try {
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `DevPal: checking connection (${provider.displayName} · ${model || 'no model'})...`,
+            cancellable: false,
+          },
+          async () => {
+            await provider.ping();
+          }
+        );
         void vscode.window.showInformationMessage(
           `DevPal is connected via ${provider.displayName} (model: ${model || 'none'}). You are good to go!`
         );
-      } else {
-        void vscode.window.showErrorMessage(
-          friendlyError(
-            new Error('DevPal could not reach the AI backend. Open Settings > DevPal to fix the configuration.')
-          )
-        );
+      } catch (err) {
+        void vscode.window.showErrorMessage(friendlyError(err, model));
       }
     }
   );
