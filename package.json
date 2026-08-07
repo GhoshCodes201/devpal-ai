@@ -1,0 +1,166 @@
+{
+  "name": "devpal-ai",
+  "displayName": "DevPal AI",
+  "description": "Free AI coding assistant that talks in plain language, understands your code and errors, and helps you develop.",
+  "version": "0.1.0",
+  "publisher": "devpal",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "chat",
+    "assistant",
+    "free",
+    "ollama",
+    "llm"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "devpal.focusChat",
+        "title": "DevPal: Open Chat",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "devpal.explain",
+        "title": "DevPal: Explain this code",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "devpal.fixError",
+        "title": "DevPal: Fix this error",
+        "icon": "$(wrench)"
+      },
+      {
+        "command": "devpal.checkConnection",
+        "title": "DevPal: Check AI connection",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "devpal.setApiKey",
+        "title": "DevPal: Set API key",
+        "icon": "$(key)"
+      },
+      {
+        "command": "devpal.clearChat",
+        "title": "DevPal: Clear chat",
+        "icon": "$(clear-all)"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "devpal.explain",
+          "group": "9_cutcopypaste"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "devpal.checkConnection",
+          "when": "view == devpal.chatView",
+          "group": "navigation"
+        },
+        {
+          "command": "devpal.clearChat",
+          "when": "view == devpal.chatView",
+          "group": "navigation"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "devpal",
+          "title": "DevPal AI",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "devpal": [
+        {
+          "id": "devpal.chatView",
+          "name": "DevPal AI",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "DevPal",
+      "properties": {
+        "devpal.provider": {
+          "type": "string",
+          "enum": [
+            "ollama",
+            "openai-compatible"
+          ],
+          "default": "ollama",
+          "enumDescriptions": [
+            "Free and offline. Runs a model on your machine via Ollama.",
+            "Use any OpenAI-compatible free API (Groq, OpenRouter, Google Gemini, ...)."
+          ],
+          "description": "Which AI backend DevPal uses."
+        },
+        "devpal.ollama.baseUrl": {
+          "type": "string",
+          "default": "http://localhost:11434/v1",
+          "description": "Ollama server URL. Defaults to the local Ollama OpenAI-compatible endpoint."
+        },
+        "devpal.ollama.model": {
+          "type": "string",
+          "default": "qwen2.5-coder:7b",
+          "description": "Ollama model name. Install it with: ollama pull qwen2.5-coder:7b"
+        },
+        "devpal.api.baseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "OpenAI-compatible API base URL (e.g. https://api.groq.com/openai/v1, https://openrouter.ai/api/v1, https://generativelanguage.googleapis.com/v1beta/openai)."
+        },
+        "devpal.api.model": {
+          "type": "string",
+          "default": "",
+          "description": "Model name on the API (e.g. llama-3.3-70b-versatile, gemini-2.0-flash)."
+        },
+        "devpal.streamResponses": {
+          "type": "boolean",
+          "default": true,
+          "description": "Stream AI answers word by word."
+        },
+        "devpal.maxTokens": {
+          "type": "number",
+          "default": 2048,
+          "description": "Maximum length of an AI answer."
+        },
+        "devpal.systemPrompt": {
+          "type": "string",
+          "default": "",
+          "description": "Optional custom instructions for the AI. Leave empty to use the default plain-language prompt."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run esbuild-base -- --minify",
+    "compile": "npm run esbuild-base",
+    "esbuild-base": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "package": "vsce package --allow-missing-repository",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^2.27.0",
+    "esbuild": "^0.21.5",
+    "marked": "^12.0.2",
+    "typescript": "^5.4.5"
+  }
+}

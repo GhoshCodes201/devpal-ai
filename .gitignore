@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.vsix
+*.log
+
+# stray file
+main.py
