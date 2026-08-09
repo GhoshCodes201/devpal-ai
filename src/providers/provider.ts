@@ -13,7 +13,8 @@ export interface LLMProvider {
   streamChat(
     messages: ChatMessage[],
     onChunk: (chunk: StreamChunk) => void,
-    stream: boolean
+    stream: boolean,
+    signal?: AbortSignal
   ): Promise<string>;
   ping(): Promise<void>;
 }

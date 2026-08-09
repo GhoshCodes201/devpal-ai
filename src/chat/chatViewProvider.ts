@@ -10,8 +10,14 @@ interface DevPalWebview {
   type:
     | 'ready'
     | 'sendMessage'
-    | 'clearChat';
+    | 'clearChat'
+    | 'stop';
   text?: string;
+}
+
+interface BackendInfo {
+  text: string;
+  status: 'ok' | 'error';
 }
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
@@ -21,6 +27,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private session: Session;
   private pending: string[] = [];
   private ready = false;
+  private controller?: AbortController;
 
   constructor(
     private readonly ctx: vscode.ExtensionContext,
@@ -39,7 +46,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       switch (msg.type) {
         case 'ready':
           this.ready = true;
-          this.postToWebview({ type: 'systemInfo', text: this.describeBackend() });
+          this.postToWebview({
+            type: 'systemInfo',
+            ...this.describeBackend(),
+          });
           this.flushPending();
           break;
         case 'sendMessage':
@@ -49,6 +59,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           break;
         case 'clearChat':
           this.session.clear();
+          this.controller?.abort();
+          break;
+        case 'stop':
+          this.controller?.abort();
           break;
       }
     });
@@ -80,16 +94,44 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 <body>
 <div id="root">
   <header id="header">
-    <span id="title">DevPal AI</span>
-    <button id="clear" title="Clear chat" aria-label="Clear chat">&times;</button>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="dp-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#818cf8"/>
+              <stop offset="0.5" stop-color="#a78bfa"/>
+              <stop offset="1" stop-color="#22d3ee"/>
+            </linearGradient>
+          </defs>
+          <path d="M12 2l2.4 6.1 6.1 2.4-6.1 2.4L12 19l-2.4-6.1L3.5 10.5l6.1-2.4L12 2z" fill="url(#dp-grad)"/>
+        </svg>
+      </span>
+      <span id="title">DevPal <span class="grad">AI</span></span>
+    </div>
+    <div class="header-actions">
+      <span id="conn" class="conn" role="status" aria-live="polite">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-label">Connecting&hellip;</span>
+      </span>
+      <button id="clear" title="Clear chat" aria-label="Clear chat">
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 3v1H4v2h16V4h-5V3H9zM6 8l1 12h10l1-12H6zm3.2 2h1.6l-.4 8H9.6l-.4-8zm4.4 0h1.6l-.4 8H14l-.4-8z" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
   </header>
   <div id="messages" role="log" aria-live="polite"></div>
-  <div id="chips"></div>
+  <div id="chips" role="presentation"></div>
   <form id="form">
-    <textarea id="input" rows="1" placeholder="Ask me anything about your code..." autocomplete="off"></textarea>
-    <button id="send" type="submit" title="Send">&#9654;</button>
+    <textarea id="input" rows="1" placeholder="Ask me anything about your code&hellip;" autocomplete="off" aria-label="Message DevPal"></textarea>
+    <button id="send" type="submit" title="Send" aria-label="Send">
+      <svg id="send-icon" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.4 20.4L20.8 12 3.4 3.6l.1 6.5L15 12l-11.5 1.9 0 6.5z" fill="currentColor"/>
+      </svg>
+    </button>
   </form>
-  <footer id="status">DevPal AI</footer>
+  <footer id="status" role="status" aria-live="polite">DevPal AI</footer>
 </div>
 <script nonce="${nonce}">${app}</script>
 </body>
@@ -129,44 +171,75 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.session.addUser(finalPrompt);
     this.postToWebview({ type: 'streamStart' });
 
+    const controller = new AbortController();
+    this.controller = controller;
+
     let model = '';
+    let fullText = '';
+    let aborted = false;
     try {
       const provider = this.getProvider();
       model = provider.modelName();
       const stream = vscode.workspace
         .getConfiguration('devpal')
         .get<boolean>('streamResponses', true);
-      let fullText = '';
       const response = await provider.streamChat(
         this.session.toAPI(),
         (chunk) => {
           fullText += chunk.content;
           this.postToWebview({ type: 'streamChunk', fullText });
         },
-        stream
+        stream,
+        controller.signal
       );
 
       if (!fullText && response) {
         fullText = response;
         this.postToWebview({ type: 'streamChunk', fullText });
       }
-      if (!fullText) {
+      if (!fullText && !controller.signal.aborted) {
         throw new Error('The AI returned an empty answer.');
       }
-
-      this.session.addAssistant(fullText);
-      this.postToWebview({ type: 'streamEnd' });
     } catch (err) {
-      this.postToWebview({ type: 'error', message: friendlyError(err, model) });
+      if (controller.signal.aborted) {
+        aborted = true;
+      } else {
+        this.postToWebview({ type: 'error', message: friendlyError(err, model) });
+      }
+    } finally {
+      this.controller = undefined;
+    }
+
+    if (aborted || controller.signal.aborted) {
+      this.postToWebview({ type: 'streamStopped', fullText });
+      if (fullText.trim()) {
+        this.session.addAssistant(fullText);
+      }
+    } else if (fullText.trim()) {
+      this.session.addAssistant(fullText);
+      this.postToWebview({ type: 'streamEnd', fullText });
     }
   }
 
-  private describeBackend(): string {
+  private describeBackend(): BackendInfo {
     try {
       const provider = this.getProvider();
-      return `${provider.displayName} · ${provider.modelName() || 'no model set'}`;
+      const model = provider.modelName();
+      if (!model) {
+        return {
+          text: 'No model set',
+          status: 'error',
+        };
+      }
+      return {
+        text: `${provider.displayName} · ${model}`,
+        status: 'ok',
+      };
     } catch {
-      return 'Backend not configured. Open Settings > DevPal.';
+      return {
+        text: 'Backend not configured',
+        status: 'error',
+      };
     }
   }
 

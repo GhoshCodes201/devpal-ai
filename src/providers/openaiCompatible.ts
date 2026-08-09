@@ -38,7 +38,8 @@ export class OpenAICompatibleProvider implements LLMProvider {
   async streamChat(
     messages: ChatMessage[],
     onChunk: (chunk: StreamChunk) => void,
-    stream: boolean
+    stream: boolean,
+    signal?: AbortSignal
   ): Promise<string> {
     const apiKey = await this.opts.getApiKey();
 
@@ -61,6 +62,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
+      signal,
     });
 
     if (!res.ok) {
@@ -79,47 +81,60 @@ export class OpenAICompatibleProvider implements LLMProvider {
       return content;
     }
 
-    return this.readStream(res.body, onChunk);
+    return this.readStream(res.body, onChunk, signal);
   }
 
   private async readStream(
     body: ReadableStream<Uint8Array>,
-    onChunk: (chunk: StreamChunk) => void
+    onChunk: (chunk: StreamChunk) => void,
+    signal?: AbortSignal
   ): Promise<string> {
     const reader = body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
     let full = '';
 
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
+    const abort = () => {
+      void reader.cancel();
+    };
+    signal?.addEventListener('abort', abort, { once: true });
 
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) {
-          continue;
+    try {
+      for (;;) {
+        if (signal?.aborted) {
+          break;
         }
-        const payload = trimmed.slice(5).trim();
-        if (!payload || payload === '[DONE]') {
-          continue;
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
         }
-        try {
-          const json = JSON.parse(payload) as SSEJson;
-          const delta = json?.choices?.[0]?.delta?.content;
-          if (delta) {
-            full += delta;
-            onChunk({ content: delta });
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) {
+            continue;
           }
-        } catch {
-          // ignore partial JSON lines
+          const payload = trimmed.slice(5).trim();
+          if (!payload || payload === '[DONE]') {
+            continue;
+          }
+          try {
+            const json = JSON.parse(payload) as SSEJson;
+            const delta = json?.choices?.[0]?.delta?.content;
+            if (delta) {
+              full += delta;
+              onChunk({ content: delta });
+            }
+          } catch {
+            // ignore partial JSON lines
+          }
         }
       }
+    } finally {
+      signal?.removeEventListener('abort', abort);
     }
 
     return full;
