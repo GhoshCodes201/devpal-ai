@@ -10,14 +10,15 @@ import { createProvider } from './providers';
 export function activate(context: vscode.ExtensionContext): void {
   const getProvider = () => createProvider(context);
 
-  const systemPrompt = vscode.workspace
-    .getConfiguration('devpal')
-    .get<string>('systemPrompt', '');
+  const getSystemPrompt = () =>
+    vscode.workspace
+      .getConfiguration('devpal')
+      .get<string>('systemPrompt', '') ?? '';
 
   const chatViewProvider = new ChatViewProvider(
     context,
     getProvider,
-    systemPrompt
+    getSystemPrompt
   );
 
   const statusBarItem = vscode.window.createStatusBarItem(
@@ -36,7 +37,11 @@ export function activate(context: vscode.ExtensionContext): void {
       { webviewOptions: { retainContextWhenHidden: true } }
     ),
     vscode.commands.registerCommand('devpal.focusChat', async () => {
-      await vscode.commands.executeCommand('devpal.chatView.focus');
+      try {
+        await vscode.commands.executeCommand('devpal.chatView.focus');
+      } catch {
+        // view may not be ready yet
+      }
     }),
     registerExplainCommand(context, chatViewProvider),
     registerFixErrorCommand(context, chatViewProvider),
@@ -49,10 +54,13 @@ export function activate(context: vscode.ExtensionContext): void {
     statusBarItem
   );
 
-  const model = getProvider().modelName();
-  const provider = getProvider().displayName;
-  if (model || provider) {
-    statusBarItem.text = `$(comment-discussion) DevPal: ${provider}${model ? ` · ${model}` : ''}`;
+  try {
+    const providerInstance = getProvider();
+    const model = providerInstance.modelName();
+    const providerName = providerInstance.displayName;
+    statusBarItem.text = `$(comment-discussion) DevPal: ${providerName}${model ? ` · ${model}` : ''}`;
+  } catch {
+    // status bar already shows default text
   }
 }
 

@@ -8,6 +8,7 @@ export interface CodeContext {
   selection?: string;
   diagnostics: string[];
   fileContent?: string;
+  _lineCount?: number;
 }
 
 export function gatherContext(): CodeContext {
@@ -29,6 +30,7 @@ export function gatherContext(): CodeContext {
   if (content.trim()) {
     const lines = content.split('\n');
     ctx.fileContent = lines.slice(0, MAX_FILE_LINES).join('\n');
+    ctx._lineCount = lines.length;
   }
 
   ctx.diagnostics = collectDiagnostics(editor);
@@ -42,15 +44,23 @@ function collectDiagnostics(editor: vscode.TextEditor): string[] {
     (d) => d.severity <= vscode.DiagnosticSeverity.Warning
   );
   for (const p of problems.slice(0, 10)) {
-    const severity =
-      vscode.DiagnosticSeverity[p.severity] ?? 'Unknown';
-    const line = editor.document.lineAt(p.range.start.line).text.trim();
-    out.push(`${severity}: ${p.message} (line ${p.range.start.line + 1}: ${line})`);
+    try {
+      const severity =
+        vscode.DiagnosticSeverity[p.severity] ?? 'Unknown';
+      const line = editor.document.lineAt(p.range.start.line).text.trim();
+      out.push(`${severity}: ${p.message} (line ${p.range.start.line + 1}: ${line})`);
+    } catch {
+      // lineAt may fail if document changed since diagnostics were computed
+    }
   }
   return out;
 }
 
 export function buildContextPrompt(ctx: CodeContext): string {
+  if (!ctx.filePath && !ctx.selection && !ctx.fileContent && ctx.diagnostics.length === 0) {
+    return '';
+  }
+
   const parts: string[] = [];
   parts.push('Here is what I see in your editor right now:');
   parts.push(`- Current file: ${ctx.filePath ?? 'none'}`);
@@ -61,10 +71,9 @@ export function buildContextPrompt(ctx: CodeContext): string {
   }
 
   if (ctx.fileContent && ctx.fileContent.trim()) {
-    const note =
-      ctx.fileContent.length >= MAX_FILE_LINES
-        ? ` (first ${MAX_FILE_LINES} lines)`
-        : '';
+    const lineCount = (ctx as CodeContext & { _lineCount?: number })._lineCount;
+    const truncated = lineCount != null && lineCount > MAX_FILE_LINES;
+    const note = truncated ? ` (first ${MAX_FILE_LINES} lines)` : '';
     parts.push(
       `- Current file content${note}:\n\`\`\`${ctx.language ?? ''}\n${ctx.fileContent}\n\`\`\``
     );

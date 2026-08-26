@@ -72,7 +72,10 @@ export class OpenAICompatibleProvider implements LLMProvider {
       );
     }
 
-    if (!stream || !res.body) {
+    if (!res.body) {
+      throw new Error('No response body received from the server.');
+    }
+    if (!stream) {
       const data = (await res.json()) as SSEJson;
       const content = data?.choices?.[0]?.message?.content ?? '';
       if (content) {
@@ -95,7 +98,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     let full = '';
 
     const abort = () => {
-      void reader.cancel();
+      reader.cancel().catch(() => {});
     };
     signal?.addEventListener('abort', abort, { once: true });
 
@@ -126,7 +129,12 @@ export class OpenAICompatibleProvider implements LLMProvider {
             const delta = json?.choices?.[0]?.delta?.content;
             if (delta) {
               full += delta;
-              onChunk({ content: delta });
+              try {
+                onChunk({ content: delta });
+              } catch {
+                reader.cancel().catch(() => {});
+                break;
+              }
             }
           } catch {
             // ignore partial JSON lines
@@ -135,19 +143,54 @@ export class OpenAICompatibleProvider implements LLMProvider {
       }
     } finally {
       signal?.removeEventListener('abort', abort);
+      try {
+        buffer += decoder.decode();
+      } catch {
+        // ignore flush errors
+      }
+      if (buffer.trim()) {
+        const trimmed = buffer.trim();
+        if (trimmed.startsWith('data:')) {
+          const payload = trimmed.slice(5).trim();
+          if (payload && payload !== '[DONE]') {
+            try {
+              const json = JSON.parse(payload) as SSEJson;
+              const delta = json?.choices?.[0]?.delta?.content;
+              if (delta) {
+                full += delta;
+                try {
+                  onChunk({ content: delta });
+                } catch {
+                  // ignore callback errors
+                }
+              }
+            } catch {
+              // ignore parse errors
+            }
+          }
+        }
+      }
+      reader.releaseLock();
     }
 
     return full;
   }
 
   async ping(): Promise<void> {
-    const reply = await this.streamChat(
-      [{ role: 'user', content: 'Reply with exactly: OK' }],
-      () => {},
-      false
-    );
-    if (!reply.trim()) {
-      throw new Error('The AI returned an empty reply.');
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 15_000);
+    try {
+      const reply = await this.streamChat(
+        [{ role: 'user', content: 'Reply with exactly: OK' }],
+        () => {},
+        false,
+        ac.signal
+      );
+      if (!reply.trim()) {
+        throw new Error('The AI returned an empty reply.');
+      }
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

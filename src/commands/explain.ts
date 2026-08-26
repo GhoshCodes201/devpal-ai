@@ -29,6 +29,10 @@ export function registerExplainCommand(
     const snippet = text.trim().slice(0, 6000);
     const prompt = `Please explain the following ${language} code in plain, simple English. Tell me what it does step by step, and point out anything that could be a problem:\n\n\`\`\`${language}\n${snippet}\n\`\`\``;
 
-    await chatView.revealAndSend(prompt);
+    try {
+      await chatView.revealAndSend(prompt);
+    } catch {
+      void vscode.window.showErrorMessage('DevPal: Failed to send the code to chat.');
+    }
   });
 }

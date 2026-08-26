@@ -9,7 +9,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
 const vscode = acquireVsCodeApi();
 
-marked.setOptions({ breaks: true, gfm: true });
+marked.use({ breaks: true, gfm: true });
 
 const messagesEl = document.getElementById('messages') as HTMLElement;
 const formEl = document.getElementById('form') as HTMLFormElement;
@@ -55,15 +55,14 @@ function sanitize(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const banned = 'script,iframe,object,embed,link,style,meta,base,form';
   doc.querySelectorAll(banned).forEach((el) => el.remove());
+  const uriAttrs = ['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'srcset'];
   doc.querySelectorAll('*').forEach((el) => {
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
-      const val = (attr.value || '').toLowerCase().trim();
-      if (
-        name.startsWith('on') ||
-        (name === 'href' &&
-          (val.startsWith('javascript:') || val.startsWith('data:')))
-      ) {
+      const val = (attr.value || '').toLowerCase().replace(/[\s\t]+/g, '');
+      if (name === 'style' || name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      } else if (uriAttrs.includes(name) && (val.startsWith('javascript:') || val.startsWith('data:'))) {
         el.removeAttribute(attr.name);
       }
     }
@@ -79,12 +78,19 @@ function renderMarkdown(md: string): string {
 async function copyText(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
+    return;
   } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
+    // fallback to execCommand
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  try {
     ta.select();
     document.execCommand('copy');
+  } finally {
     ta.remove();
   }
 }
@@ -95,24 +101,25 @@ function enhanceCodeBlocks(container: HTMLElement): void {
       return;
     }
     const code = pre.querySelector('code');
-    if (code) {
-      try {
-        hljs.highlightElement(code);
-      } catch {
-        // ignore highlight failures
-      }
+    if (!code) {
+      return;
+    }
+    try {
+      hljs.highlightElement(code);
+    } catch {
+      // ignore highlight failures
     }
 
     const lang = document.createElement('span');
     lang.className = 'code-lang';
-    const match = code?.className.match(/language-([\w-]+)/);
+    const match = code.className.match(/language-([\w-]+)/);
     lang.textContent = match ? match[1] : 'code';
 
     const btn = document.createElement('button');
     btn.className = 'copy-btn';
     btn.textContent = 'Copy';
     btn.addEventListener('click', async () => {
-      await copyText(code?.textContent ?? '');
+      await copyText(code.textContent ?? '');
       btn.textContent = 'Copied!';
       btn.classList.add('copied');
       setTimeout(() => {
@@ -203,6 +210,10 @@ function addWelcome(): void {
 }
 
 function startAssistantMessage(): void {
+  if (assistantStreamEl) {
+    assistantStreamEl.closest('.msg')?.remove();
+    assistantStreamEl = null;
+  }
   const msg = document.createElement('div');
   msg.className = 'msg assistant';
 
@@ -228,6 +239,22 @@ function startAssistantMessage(): void {
   scrollToBottom();
 }
 
+let pendingFullText: string | null = null;
+let streamRafId = 0;
+
+function scheduleStreamUpdate(fullText: string): void {
+  pendingFullText = fullText;
+  if (!streamRafId) {
+    streamRafId = requestAnimationFrame(() => {
+      streamRafId = 0;
+      if (pendingFullText !== null) {
+        updateStream(pendingFullText);
+        pendingFullText = null;
+      }
+    });
+  }
+}
+
 function updateStream(fullText: string): void {
   if (!assistantStreamEl) {
     return;
@@ -241,9 +268,9 @@ function updateStream(fullText: string): void {
 
 function endAssistantMessage(fullText: string, stopped: boolean): void {
   if (!assistantStreamEl) {
-    startAssistantMessage();
+    return;
   }
-  const bubble = assistantStreamEl!;
+  const bubble = assistantStreamEl;
   if (fullText.trim()) {
     bubble.innerHTML = renderMarkdown(fullText);
     enhanceCodeBlocks(bubble);
@@ -332,7 +359,7 @@ function setConn(status: 'ok' | 'error', label: string): void {
 }
 
 function setStatusText(text: string): void {
-  statusEl.textContent = text || 'DevPal AI';
+  statusEl.textContent = text || statusEl.dataset.modelInfo || 'DevPal AI';
 }
 
 function initChips(): void {
@@ -364,9 +391,14 @@ function initScrollButton(): void {
 
 clearBtn.addEventListener('click', () => {
   messagesEl.querySelectorAll('.msg').forEach((el) => el.remove());
+  const scrollBtn = messagesEl.querySelector('.scroll-bottom') as HTMLElement | null;
+  if (scrollBtn) {
+    scrollBtn.classList.remove('visible');
+  }
   assistantStreamEl = null;
   addWelcome();
   chipsEl.classList.remove('hidden');
+  setBusy(false);
   setStatusText('');
   vscode.postMessage({ type: 'clearChat' });
 });
@@ -404,7 +436,7 @@ window.addEventListener('message', (event: MessageEvent) => {
   switch (msg.type) {
     case 'userMessage': {
       const text = String(msg.text ?? '');
-      if (!text.trim()) {
+      if (!text.trim() || busy) {
         return;
       }
       removeWelcome();
@@ -418,29 +450,39 @@ window.addEventListener('message', (event: MessageEvent) => {
       startAssistantMessage();
       break;
     case 'streamChunk':
-      updateStream(String(msg.fullText ?? ''));
+      scheduleStreamUpdate(String(msg.fullText ?? ''));
       break;
     case 'streamEnd':
       endAssistantMessage(String(msg.fullText ?? ''), false);
       setBusy(false);
       break;
-    case 'streamStopped':
-      endAssistantMessage(String(msg.fullText ?? ''), true);
+    case 'streamStopped': {
+      const fullText = String(msg.fullText ?? '');
+      if (!assistantStreamEl) {
+        setBusy(false);
+        break;
+      }
+      endAssistantMessage(fullText, true);
       setBusy(false);
       break;
+    }
     case 'error':
       showError(String(msg.message ?? 'Something went wrong.'));
       setBusy(false);
       break;
-    case 'systemInfo':
-      setStatusText(String(msg.text ?? ''));
-      setConn(String(msg.status ?? '') === 'ok' ? 'ok' : 'error', String(msg.text ?? ''));
+    case 'systemInfo': {
+      const infoText = String(msg.text ?? '');
+      statusEl.dataset.modelInfo = infoText || 'DevPal AI';
+      setStatusText(infoText);
+      setConn(String(msg.status ?? '') === 'ok' ? 'ok' : 'error', infoText);
       break;
+    }
     case 'clearUi':
       messagesEl.querySelectorAll('.msg').forEach((el) => el.remove());
       assistantStreamEl = null;
       addWelcome();
       chipsEl.classList.remove('hidden');
+      setBusy(false);
       setStatusText('');
       break;
   }

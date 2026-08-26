@@ -158,7 +158,7 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run esbuild-base -- --minify",
+    "vscode:prepublish": "npm run esbuild-base -- --production",
     "compile": "npm run esbuild-base",
     "esbuild-base": "node esbuild.js",
     "watch": "node esbuild.js --watch",
@@ -170,10 +170,8 @@
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^2.27.0",
     "esbuild": "^0.21.5",
+    "highlight.js": "^11.11.1",
     "marked": "^12.0.2",
     "typescript": "^5.4.5"
-  },
-  "dependencies": {
-    "highlight.js": "^11.11.1"
   }
 }

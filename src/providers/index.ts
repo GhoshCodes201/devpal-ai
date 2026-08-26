@@ -13,6 +13,10 @@ export function createProvider(context: vscode.ExtensionContext): LLMProvider {
   const getApiKey = () => Promise.resolve(context.secrets.get(API_KEY_SECRET));
 
   if (kind === 'openai-compatible') {
+    const model = cfg.get<string>('api.model', '');
+    if (!model) {
+      throw new Error('No model configured. Open Settings > DevPal and set "api.model".');
+    }
     return new OpenAICompatibleProvider({
       displayName: 'Cloud API',
       baseUrl: cfg.get<string>('api.baseUrl', ''),
@@ -44,14 +48,14 @@ export function friendlyError(err: unknown, model?: string): string {
   ) {
     return 'I could not reach the AI. If you use Ollama, make sure it is running (`ollama serve`). Then run the "DevPal: Check AI connection" command for help.';
   }
-  if (lower.includes('401')) {
+  if (/\b401\b/.test(lower) || lower.includes('unauthorized')) {
     return 'The AI rejected the API key. Run "DevPal: Set API key" to update it, or switch provider to Ollama in Settings.';
   }
-  if (lower.includes('404') || lower.includes('model not found')) {
+  if (/\b404\b/.test(lower) || lower.includes('model not found')) {
     const m = model ? `"${model}"` : 'the configured model';
-    return `The model ${m} is not installed yet. Fix it with one of these:\n\n1. Run the "DevPal: Install model" command, or\n2. In a terminal: ollama pull ${model ?? '<model-name>'}\n\nThen run "DevPal: Check AI connection" to confirm.`;
+    return `The model ${m} is not installed yet. Fix it with one of these:\n\n1. Run the "DevPal: Install model" command, or\n2. In a terminal: ollama pull ${model || '<model-name>'}\n\nThen run "DevPal: Check AI connection" to confirm.`;
   }
-  if (lower.includes('429')) {
+  if (/\b429\b/.test(lower)) {
     return 'The AI is rate-limited right now (free tiers hit limits fast). Wait a minute and try again.';
   }
   if (lower.includes('no base url')) {

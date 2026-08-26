@@ -17,6 +17,7 @@ export function registerFixErrorCommand(
     const uri = editor.document.uri;
     const position = editor.selection.active;
 
+    const cursorLine = editor.document.lineAt(position.line);
     const problems = vscode.languages.getDiagnostics(uri).filter((d) => {
       if (d.range.contains(position)) {
         return true;
@@ -24,9 +25,8 @@ export function registerFixErrorCommand(
       if (d.range.start.line === position.line) {
         return true;
       }
-      const line = editor.document.lineAt(d.range.start.line);
-      return d.range.end.isAfter(line.range.start) &&
-        d.range.start.isBefore(line.range.end);
+      return d.range.end.isAfter(cursorLine.range.start) &&
+        d.range.start.isBefore(cursorLine.range.end);
     });
 
     const diagnostic = problems[0];
@@ -46,8 +46,9 @@ export function registerFixErrorCommand(
       editor.document.lineCount - 1,
       diagnostic.range.end.line + 3
     );
+    const endLine = editor.document.lineAt(end);
     const surrounding = editor.document
-      .getText(new vscode.Range(start, 0, end, line.text.length))
+      .getText(new vscode.Range(start, 0, end, endLine.text.length))
       .slice(0, 6000);
 
     const severity =
@@ -66,6 +67,10 @@ ${surrounding}
 
 Explain the cause in simple words, then give me the fixed code.`;
 
-    await chatView.revealAndSend(prompt);
+    try {
+      await chatView.revealAndSend(prompt);
+    } catch {
+      void vscode.window.showErrorMessage('DevPal: Failed to send the error to chat.');
+    }
   });
 }

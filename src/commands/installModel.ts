@@ -36,9 +36,9 @@ export function registerInstallModelCommand(
       message: `Downloading ${model} via ollama pull...`,
     });
     terminal.show(true);
-    terminal.sendText(`ollama pull ${model}`);
+    terminal.sendText(`ollama pull "${model.replace(/"/g, '\\"')}"`);
 
-    vscode.window.showInformationMessage(
+    void vscode.window.showInformationMessage(
       `Downloading "${model}". When it finishes, run "DevPal: Check AI connection" to confirm.`
     );
   });

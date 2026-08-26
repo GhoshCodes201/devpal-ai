@@ -9,14 +9,22 @@ export function registerCheckConnectionCommand(
   return vscode.commands.registerCommand(
     'devpal.checkConnection',
     async () => {
-      const provider = getProvider();
-      const model = provider.modelName();
+      let provider: LLMProvider;
+      let model: string;
+      try {
+        provider = getProvider();
+        model = provider.modelName();
+      } catch (err) {
+        void vscode.window.showErrorMessage(friendlyError(err));
+        return;
+      }
 
+      const displayName = provider.displayName;
       try {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: `DevPal: checking connection (${provider.displayName} · ${model || 'no model'})...`,
+            title: `DevPal: checking connection (${displayName} · ${model || 'no model'})...`,
             cancellable: false,
           },
           async () => {
@@ -24,7 +32,7 @@ export function registerCheckConnectionCommand(
           }
         );
         void vscode.window.showInformationMessage(
-          `DevPal is connected via ${provider.displayName} (model: ${model || 'none'}). You are good to go!`
+          `DevPal is connected via ${displayName} (model: ${model || 'none'}). You are good to go!`
         );
       } catch (err) {
         void vscode.window.showErrorMessage(friendlyError(err, model));

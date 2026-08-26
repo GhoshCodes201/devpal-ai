@@ -16,9 +16,10 @@ export class Session {
   private messages: ChatMessage[] = [];
 
   constructor(systemPrompt?: string) {
+    const prompt = (systemPrompt ?? '').trim();
     this.messages.push({
       role: 'system',
-      content: (systemPrompt ?? '').trim() || DEFAULT_SYSTEM_PROMPT,
+      content: prompt || DEFAULT_SYSTEM_PROMPT,
     });
   }
 
@@ -40,14 +41,19 @@ export class Session {
   }
 
   toAPI(): ChatMessage[] {
-    return this.messages;
+    return [...this.messages];
   }
 
   private trim(): void {
     if (this.messages.length > MAX_HISTORY) {
       const system = this.messages[0];
       const rest = this.messages.slice(1);
-      this.messages = [system, ...rest.slice(-(MAX_HISTORY - 1))];
+      const trimmed = rest.slice(-(MAX_HISTORY - 1));
+      if (trimmed.length >= 2 && trimmed[0].role === trimmed[1].role) {
+        this.messages = [system, ...trimmed.slice(1)];
+      } else {
+        this.messages = [system, ...trimmed];
+      }
     }
   }
 }

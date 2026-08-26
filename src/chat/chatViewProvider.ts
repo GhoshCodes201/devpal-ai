@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { LLMProvider } from '../providers/provider';
@@ -28,13 +29,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private pending: string[] = [];
   private ready = false;
   private controller?: AbortController;
+  private processing = false;
+  private clearedDuringStream = false;
 
   constructor(
     private readonly ctx: vscode.ExtensionContext,
     private readonly getProvider: () => LLMProvider,
-    systemPrompt?: string
+    private readonly getSystemPrompt?: () => string
   ) {
-    this.session = new Session(systemPrompt);
+    this.session = new Session(typeof getSystemPrompt === 'function' ? getSystemPrompt() : undefined);
   }
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -57,10 +60,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             await this.handleUserMessage(msg.text);
           }
           break;
-        case 'clearChat':
-          this.session.clear();
+        case 'clearChat': {
+          const prompt = this.getSystemPrompt?.();
+          this.session = new Session(prompt);
+          this.clearedDuringStream = true;
           this.controller?.abort();
           break;
+        }
         case 'stop':
           this.controller?.abort();
           break;
@@ -150,7 +156,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   clear(): void {
-    this.session.clear();
+    const prompt = this.getSystemPrompt?.();
+    this.session = new Session(prompt);
     this.postToWebview({ type: 'clearUi' });
   }
 
@@ -162,6 +169,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async handleUserMessage(text: string): Promise<void> {
+    if (this.processing) {
+      return;
+    }
+    this.processing = true;
+
     const context = gatherContext();
     const contextPrompt = buildContextPrompt(context);
     const finalPrompt = contextPrompt
@@ -208,13 +220,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }
     } finally {
       this.controller = undefined;
+      this.processing = false;
     }
 
     if (aborted || controller.signal.aborted) {
       this.postToWebview({ type: 'streamStopped', fullText });
-      if (fullText.trim()) {
+      if (fullText.trim() && !this.clearedDuringStream) {
         this.session.addAssistant(fullText);
       }
+      this.clearedDuringStream = false;
     } else if (fullText.trim()) {
       this.session.addAssistant(fullText);
       this.postToWebview({ type: 'streamEnd', fullText });
@@ -249,10 +263,5 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 }
 
 function getNonce(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let nonce = '';
-  for (let i = 0; i < 32; i++) {
-    nonce += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return nonce;
+  return crypto.randomBytes(24).toString('base64');
 }

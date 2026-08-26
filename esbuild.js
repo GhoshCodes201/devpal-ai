@@ -14,6 +14,7 @@ const extBase = {
   platform: 'node',
   format: 'cjs',
   external: ['vscode'],
+  target: 'node18',
   sourcemap: !production,
   minify: production,
   logLevel: 'info',
@@ -25,6 +26,7 @@ const webBase = {
   bundle: true,
   platform: 'browser',
   format: 'iife',
+  target: 'chrome100',
   sourcemap: !production,
   minify: production,
   logLevel: 'info',
@@ -35,10 +37,6 @@ function copyAssets() {
   fs.copyFileSync(
     path.join(__dirname, 'src', 'webview', 'styles.css'),
     path.join(__dirname, 'dist', 'webview', 'styles.css')
-  );
-  fs.copyFileSync(
-    path.join(__dirname, 'media', 'icon.svg'),
-    path.join(__dirname, 'dist', 'webview', 'icon.svg')
   );
 }
 
