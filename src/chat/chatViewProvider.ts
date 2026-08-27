@@ -12,7 +12,8 @@ interface DevPalWebview {
     | 'ready'
     | 'sendMessage'
     | 'clearChat'
-    | 'stop';
+    | 'stop'
+    | 'dismissSetup';
   text?: string;
 }
 
@@ -70,12 +71,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         case 'stop':
           this.controller?.abort();
           break;
+        case 'dismissSetup':
+          void this.ctx.workspaceState.update('devpal.setupDismissed', true);
+          break;
       }
     });
   }
 
   getHtml(): string {
     const nonce = getNonce();
+    const setupDismissed = this.ctx.workspaceState.get<boolean>('devpal.setupDismissed', false);
     const appPath = path.join(this.ctx.extensionPath, 'dist', 'webview', 'app.js');
     const cssPath = path.join(this.ctx.extensionPath, 'dist', 'webview', 'styles.css');
     let app = '';
@@ -139,6 +144,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   </form>
   <footer id="status" role="status" aria-live="polite">DevPal AI</footer>
 </div>
+<script nonce="${nonce}">window.__setupDismissed=${setupDismissed ? 'true' : 'false'};</script>
 <script nonce="${nonce}">${app}</script>
 </body>
 </html>`;

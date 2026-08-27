@@ -23,6 +23,7 @@ const connLabel = connEl.querySelector('.conn-label') as HTMLElement;
 
 let assistantStreamEl: HTMLElement | null = null;
 let busy = false;
+let setupDismissed = (window as unknown as Record<string, unknown>).__setupDismissed === true;
 
 const ICON_SPARKLE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l2.4 6.1 6.1 2.4-6.1 2.4L12 19l-2.4-6.1L3.5 10.5l6.1-2.4L12 2z" fill="url(#dp-grad)"/></svg>`;
 const ICON_SPARKLE_LG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l2.4 6.1 6.1 2.4-6.1 2.4L12 19l-2.4-6.1L3.5 10.5l6.1-2.4L12 2z" fill="#fff"/></svg>`;
@@ -171,6 +172,17 @@ function removeWelcome(): void {
   messagesEl.querySelector('.welcome-msg')?.remove();
 }
 
+function dismissSetupBox(): void {
+  const box = messagesEl.querySelector('.setup-box');
+  if (box) {
+    (box as HTMLElement).style.opacity = '0';
+    (box as HTMLElement).style.transform = 'translateY(-8px)';
+    setTimeout(() => box.remove(), 200);
+  }
+  setupDismissed = true;
+  vscode.postMessage({ type: 'dismissSetup' });
+}
+
 function addUserMessage(text: string): void {
   const msg = document.createElement('div');
   msg.className = 'msg user';
@@ -199,14 +211,29 @@ function addUserMessage(text: string): void {
 function addWelcome(): void {
   const wrap = document.createElement('div');
   wrap.className = 'msg welcome-msg';
+  const setupHtml = setupDismissed ? '' : `
+    <div class="setup-box">
+      <h2>Quick Setup</h2>
+      <ol>
+        <li><strong>Choose a provider</strong> &mdash; Ollama (free, offline) or a cloud API (Groq, OpenRouter, Gemini).<br><code>Settings &gt; DevPal &gt; Provider</code></li>
+        <li><strong>Set a model</strong> &mdash; Run <code>DevPal: Install model</code> for Ollama, or set <code>api.model</code> for cloud.</li>
+        <li><strong>(Cloud only) Set your API key</strong> &mdash; Run <code>DevPal: Set API key</code>.</li>
+        <li><strong>Done!</strong> Ask about your code or click a suggestion below.</li>
+      </ol>
+      <button class="setup-dismiss">Got it</button>
+    </div>`;
   wrap.innerHTML = `
     <div class="welcome">
       <div class="welcome-logo" aria-hidden="true">${ICON_SPARKLE_LG}</div>
       <h1>Hi, I'm DevPal</h1>
-      <p class="tagline">Your free AI coding buddy. Ask about your code, get errors fixed, and plan features — all in plain language.</p>
+      <p class="tagline">Your free AI coding buddy. Ask about your code, get errors fixed, and plan features &mdash; all in plain language.</p>
       <span class="welcome-status"><span class="conn-dot" aria-hidden="true"></span><span class="welcome-status-label">Connecting&hellip;</span></span>
-    </div>`;
+    </div>${setupHtml}`;
   messagesEl.appendChild(wrap);
+  const dismissBtn = wrap.querySelector('.setup-dismiss');
+  if (dismissBtn) {
+    dismissBtn.addEventListener('click', dismissSetupBox);
+  }
 }
 
 function startAssistantMessage(): void {
