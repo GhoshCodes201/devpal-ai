@@ -1,5 +1,7 @@
 # DevPal AI
 
+[![CI](https://github.com/GhoshCodes201/devpal-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/GhoshCodes201/devpal-ai/actions/workflows/ci.yml)
+
 A **free** AI coding assistant for VS Code that talks to you in plain, simple language,
 understands your code and errors, and helps you develop.
 
