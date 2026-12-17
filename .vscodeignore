@@ -1,4 +1,6 @@
 .vscode/**
+test/**
+.github/**
 .vscode-test/**
 src/**
 tsconfig.json

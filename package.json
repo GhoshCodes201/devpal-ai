@@ -2,12 +2,15 @@
   "name": "devpal-ai",
   "displayName": "DevPal AI",
   "description": "Free AI coding assistant that talks in plain language, understands your code and errors, and helps you develop.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "devpal",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
   },
+  "activationEvents": [
+    "onView:devpal.chatView"
+  ],
   "categories": [
     "AI",
     "Programming Languages",
@@ -163,8 +166,10 @@
     "esbuild-base": "node esbuild.js",
     "watch": "node esbuild.js --watch",
     "package": "vsce package --allow-missing-repository",
-    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json"
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.webview.json",
+    "test": "node test/run.js"
   },
+  "pretest": "npm run compile",
   "devDependencies": {
     "@types/node": "^20.14.0",
     "@types/vscode": "^1.85.0",

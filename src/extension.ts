@@ -38,9 +38,16 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('devpal.focusChat', async () => {
       try {
-        await vscode.commands.executeCommand('devpal.chatView.focus');
-      } catch {
-        // view may not be ready yet
+        await vscode.commands.executeCommand(
+          'vscode.view.show',
+          ChatViewProvider.viewType,
+          { focus: true }
+        );
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        void vscode.window.showErrorMessage(
+          `DevPal: Could not open the chat view. ${reason}`
+        );
       }
     }),
     registerExplainCommand(context, chatViewProvider),

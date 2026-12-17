@@ -80,12 +80,13 @@ npm install
 npm run watch        # rebuild on change (press F5 in VS Code to debug)
 npm run compile      # one-time build
 npm run lint         # type-check
+npm test             # smoke tests (mock Ollama, queueing, clear)
 npm run package      # build the .vsix file
 ```
 
 Install the packaged extension:
 ```
-code --install-extension devpal-ai-0.1.1.vsix
+code --install-extension devpal-ai-0.1.2.vsix
 ```
 
 ## Project layout

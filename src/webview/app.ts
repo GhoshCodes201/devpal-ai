@@ -461,16 +461,17 @@ inputEl.addEventListener('input', autoGrow);
 window.addEventListener('message', (event: MessageEvent) => {
   const msg = event.data as Record<string, unknown>;
   switch (msg.type) {
-    case 'userMessage': {
+    case 'displayUserMessage': {
       const text = String(msg.text ?? '');
-      if (!text.trim() || busy) {
+      if (!text.trim()) {
         return;
       }
       removeWelcome();
       chipsEl.classList.add('hidden');
       addUserMessage(text);
+      inputEl.value = '';
+      autoGrow();
       setBusy(true);
-      vscode.postMessage({ type: 'sendMessage', text });
       break;
     }
     case 'streamStart':
